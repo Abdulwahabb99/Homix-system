@@ -27,6 +27,10 @@ export function candidateReasonLabel(candidate: Pick<OrderCandidate, "available"
       const code = candidate.invoice?.code || (candidate.invoice ? `#${candidate.invoice.id}` : "أخرى");
       return `موجود في الفاتورة ${code}${cycle ? ` (${cycle})` : ""} — افتحها لنقله`;
     }
+    case "removed_needs_release": {
+      const code = candidate.invoice?.code || (candidate.invoice ? `#${candidate.invoice.id}` : "");
+      return `اتشال من فاتورة الصانع السابق ${code} — لازم يتحرّر الأول (من «أخطاء وتصحيحات»)`.replace("  ", " ");
+    }
     case "order_not_delivered": return "الطلب لسه ما اتسلّمش";
     case "shipment_not_delivered": return "شحنة الطلب مش متسلّمة (توصيل هوميكس)";
     default: return "غير متاح للإضافة";

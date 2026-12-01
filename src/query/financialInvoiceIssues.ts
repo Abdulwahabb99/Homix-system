@@ -36,6 +36,8 @@ export interface InvoiceIssue {
   vendorName: string;
   details: string;
   occurrences: IssueOccurrence[];
+  /** vendor_changed على مسودة: الصانع الذي يتبعه الطلب الآن (هدف «ترحيل للصانع الحالي») */
+  movedTo?: { vendorId: number; vendorName: string };
 }
 
 export interface InvoiceIssuesResult {

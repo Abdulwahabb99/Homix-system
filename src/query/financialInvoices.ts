@@ -477,8 +477,8 @@ export interface OrderCandidate {
   orderNumber: string | null;
   status: number;
   available: boolean;
-  reason?: "already_invoiced" | "order_not_delivered" | "shipment_not_delivered";
-  /** الفاتورة التي تحجز الطلب (reason = already_invoiced) */
+  reason?: "already_invoiced" | "removed_needs_release" | "order_not_delivered" | "shipment_not_delivered";
+  /** الفاتورة التي تحجز الطلب (reason = already_invoiced / removed_needs_release) */
   invoice?: { id: number; code: string | null; status: string; periodEnd: string | null; lineState: string };
 }
 
@@ -500,6 +500,18 @@ export const useRefreshDraft = () =>
 export const useLineAction = () =>
   useInvoiceMutation(async (vars: { id: number; lineId: number; action: LineAction; reason?: string }) =>
     unwrap(await axiosRequest.post(`${INVOICES_PATH}/${vars.id}/lines/${vars.lineId}/action`, { action: vars.action, reason: vars.reason })));
+
+/** «ترحيل للصانع الحالي»: يحرّر بند طلب انتقل لصانع آخر من مسودة الصانع السابق (يُحذف البند ويُعاد حساب الفاتورة) */
+export const useReleaseLine = () =>
+  useInvoiceMutation(async (vars: { id: number; lineId: number }) =>
+    unwrap<{ netAmount: number; orderId: number; toVendorId: number; toVendorName: string | null }>(
+      await axiosRequest.post(`${INVOICES_PATH}/${vars.id}/lines/${vars.lineId}/release`)), "اترحّل الطلب للصانع الحالي");
+
+/** ترحيل كل البنود المنتقلة في مسودة واحدة */
+export const useReleaseMovedLines = () =>
+  useInvoiceMutation(async (id: number) =>
+    unwrap<{ released: number; orderIds: number[]; netAmount: number }>(await axiosRequest.post(`${INVOICES_PATH}/${id}/release-moved-lines`)),
+  "اترحّلت الطلبات للصانع الحالي");
 
 export const useAddOrderToInvoice = () =>
   useInvoiceMutation(async (vars: { id: number; orderId: number }) =>

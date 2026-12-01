@@ -1,4 +1,4 @@
-import { fixesFor, issuesBadgeCount, LOCKED_FIX_TEXT } from "./invoiceIssues";
+import { fixesFor, issuesBadgeCount, LOCKED_FIX_TEXT, releaseConfirmText, releaseLabelFor } from "./invoiceIssues";
 
 describe("issuesBadgeCount", () => {
   it("is the total of errors and warnings, null while unknown", () => {
@@ -15,9 +15,21 @@ describe("fixesFor", () => {
     expect(kinds({ type: "dup_in_invoice" }, { invoiceStatus: "draft", lineId: 5 })).toEqual(["open", "remove"]);
     expect(kinds({ type: "order_changed" }, { invoiceStatus: "draft", lineId: 5 })).toEqual(["open", "remove", "refresh"]);
   });
-  it("a vendor change on a draft offers open + remove only (refreshing the draft cannot fix it)", () => {
-    expect(kinds({ type: "vendor_changed" }, { invoiceStatus: "draft", lineId: 5 })).toEqual(["open", "remove"]);
-    expect(kinds({ type: "vendor_changed" }, { invoiceStatus: "reviewed", lineId: 5 })).toEqual(["open", "locked"]);
+  it("a vendor change on a draft replaces «شيل البند» by the release to the current vendor (refreshing cannot fix it)", () => {
+    const issue = { type: "vendor_changed", movedTo: { vendorId: 2, vendorName: "baitut" } };
+    expect(kinds(issue, { invoiceStatus: "draft", lineId: 5 })).toEqual(["open", "release"]);
+    expect(fixesFor(issue, { invoiceStatus: "draft", lineId: 5 })[1].label).toBe("ترحيل للصانع الحالي (baitut)");
+    expect(releaseLabelFor({})).toBe("ترحيل للصانع الحالي");
+  });
+  it("a vendor change on a non-draft invoice keeps «رجوع لمعلّقة أولًا» (no release button)", () => {
+    for (const invoiceStatus of ["reviewed", "frozen", "transferred"]) {
+      expect(kinds({ type: "vendor_changed" }, { invoiceStatus, lineId: 5 })).toEqual(["open", "locked"]);
+    }
+  });
+  it("the confirm dialog says the order goes to the new vendor's invoice", () => {
+    const text = releaseConfirmText({ movedTo: { vendorId: 2, vendorName: "baitut" } });
+    expect(text).toContain("baitut");
+    expect(text).toContain("فاتورة baitut");
   });
   it("net drift is an invoice-level issue: refresh only", () => {
     expect(kinds({ type: "net_drift" }, { invoiceStatus: "draft", lineId: null })).toEqual(["open", "refresh"]);

@@ -1,17 +1,17 @@
 /**
  * «أخطاء وتصحيحات» — مراجعة تلقائية لبيانات الفواتير المحفوظة مع زر تصحيح لكل مشكلة.
- * التصحيح يعيد استخدام نفس إجراءات الفاتورة (شيل البند / تحديث المسودة / فتح الفاتورة)؛
+ * التصحيح يعيد استخدام نفس إجراءات الفاتورة (شيل البند / ترحيل للصانع الحالي / تحديث المسودة / فتح الفاتورة)؛
  * الفواتير غير المعلّقة تعرض «رجوع لمعلّقة أولًا».
  */
 import React, { useState } from "react";
 import { Box } from "@mui/material";
 import { HX } from "layouts/Orders/ordersHomixTheme";
-import { useLineAction, useRefreshDraft, useVendorOptions } from "query/financialInvoices";
+import { useLineAction, useRefreshDraft, useReleaseLine, useVendorOptions } from "query/financialInvoices";
 import { useInvoiceIssues, usePendingShipments, type InvoiceIssue, type IssueOccurrence } from "query/financialInvoiceIssues";
 import { arNum } from "../utils/format";
 import { currentMonthCairo, cycleRange } from "../utils/cycle";
 import { FONT } from "../utils/styles";
-import { ISSUES_EMPTY_TEXT, SEVERITY_LABEL, fixesFor } from "../utils/invoiceIssues";
+import { ISSUES_EMPTY_TEXT, SEVERITY_LABEL, fixesFor, releaseConfirmText } from "../utils/invoiceIssues";
 import { EmptyState, btnDangerSx, btnGhostSx, cardBoxSx, inputSx, tdSx, thSx } from "./shared";
 import { VendorSelect } from "./FilterFields";
 
@@ -23,7 +23,8 @@ const severityPillSx = (severity: InvoiceIssue["severity"]) => ({
 function OccurrenceFixes({ issue, occurrence, onOpenInvoice }: { issue: InvoiceIssue; occurrence: IssueOccurrence; onOpenInvoice: (id: number) => void }) {
   const lineAction = useLineAction();
   const refresh = useRefreshDraft();
-  const busy = lineAction.isPending || refresh.isPending;
+  const release = useReleaseLine();
+  const busy = lineAction.isPending || refresh.isPending || release.isPending;
   const fixes = fixesFor(issue, occurrence);
   return (
     <Box sx={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap", py: "2px" }}>
@@ -41,6 +42,15 @@ function OccurrenceFixes({ issue, occurrence, onOpenInvoice }: { issue: InvoiceI
               onClick={() => {
                 if (occurrence.lineId === null || !window.confirm("شيل البند ده من الفاتورة؟ (البند بيتعلّم محذوف ومش هيترجع للدورات)")) return;
                 lineAction.mutate({ id: occurrence.invoiceId, lineId: occurrence.lineId, action: "delete", reason: `تصحيح: ${issue.typeLabel}` });
+              }}>{fix.label}</Box>
+          );
+        }
+        if (fix.kind === "release") {
+          return (
+            <Box key="release" component="button" type="button" disabled={busy} sx={btnDangerSx}
+              onClick={() => {
+                if (occurrence.lineId === null || !window.confirm(releaseConfirmText(issue))) return;
+                release.mutate({ id: occurrence.invoiceId, lineId: occurrence.lineId });
               }}>{fix.label}</Box>
           );
         }
