@@ -1,5 +1,5 @@
-import { forPrint, liveEditState, overlayKpis, overlaySections } from "./liveOverlay";
-import { sellerTotals } from "./calc";
+import { forPrint, isSavedInvoice, liveEditState, overlayKpis, overlaySections } from "./liveOverlay";
+import { rowNet, sellerTotals } from "./calc";
 
 const order = (orderId, o = {}) => ({
   collectionTotal: 1000, companyDue: 200, fines: 0, id: orderId, operationNumber: `OP-${orderId}`, orderId, orderNumber: String(orderId),
@@ -210,5 +210,60 @@ describe("invariants: warehouse tab net == invoice vendor due (cost based)", () 
   it("flags orders whose cost is not recorded", () => {
     expect(isCostMissing({ warehouseCost: 0 })).toBe(true);
     expect(isCostMissing({ warehouseCost: 1200 })).toBe(false);
+  });
+});
+
+describe("saved invoice amounts vs live report (archive = live tab)", () => {
+  // order 100 is «35850-like»: the live report says vendorDue 22447 / companyDue 0, the invoice saved the old 0 / 11552
+  const liveOrders = () => [order(100, { vendorDue: 22447, companyDue: 0, collectionTotal: 30000, warehouseCost: 10000, vendorShippingCost: 50 }), order(101)];
+  const savedLines = () => [
+    line({ vendorDue: 0, companyDue: 11552, collectionTotal: 28000, warehouseCost: 9000, vendorShippingCost: 40, fines: 3 }),
+    line({ id: 12, orderId: 101 }),
+  ];
+
+  it("isSavedInvoice: only a draft (or no invoice) follows the live report", () => {
+    expect(isSavedInvoice("draft")).toBe(false);
+    expect(isSavedInvoice(undefined)).toBe(false);
+    ["reviewed", "frozen", "transferred", "consolidated"].forEach((status) => expect(isSavedInvoice(status)).toBe(true));
+  });
+
+  it.each(["reviewed", "frozen", "transferred"])("%s invoice: every counted line shows the SAVED values, totals follow", (status) => {
+    const ov = overview({ invoices: [invoice({ status })], lines: savedLines() });
+    const row = overlaySections(sections(liveOrders()), ov, false).comprehensive[0].row;
+    expect(row.orders[0]).toMatchObject({ vendorDue: 0, companyDue: 11552, collectionTotal: 28000, warehouseCost: 9000, vendorShippingCost: 40, fines: 3 });
+    expect(row.vendorDue).toBe(800);
+    expect(row.companyDue).toBe(11552 + 200);
+    expect(row.fines).toBe(3);
+  });
+
+  it("a draft invoice keeps the live report for lines without overrides (no line sent) and the live cost/collection basis otherwise", () => {
+    const noLines = overlaySections(sections(liveOrders()), overview({ lines: [] }), false).comprehensive[0].row;
+    expect(noLines.orders[0]).toMatchObject({ vendorDue: 22447, companyDue: 0, collectionTotal: 30000 });
+    const withOverride = overlaySections(sections(liveOrders()), overview({ lines: [line({ finesOverride: 3, fines: 3, vendorDue: 22447, companyDue: 0 })] }), false).comprehensive[0].row;
+    expect(withOverride.orders[0]).toMatchObject({ collectionTotal: 30000, warehouseCost: 10000, vendorShippingCost: 50, fines: 3 });
+  });
+
+  it("a counted line from another cycle (not in the report) still shows on a reviewed invoice", () => {
+    const ov = overview({
+      invoices: [invoice({ status: "reviewed" })], includedOrderIds: { 1: [100, 101, 300] },
+      lines: [...savedLines(), line({ id: 13, orderId: 300, outsideCycle: true, vendorDue: 500, companyDue: 0 })],
+    });
+    const row = overlaySections(sections(liveOrders()), ov, false).comprehensive[0].row;
+    expect(row.orders.map((o) => o.orderId)).toEqual([100, 101, 300]);
+    expect(row.ordersCount).toBe(3);
+  });
+
+  it("live KPI delta equals the sum of the saved lines (what the dialog totals show)", () => {
+    const ov = overview({ invoices: [invoice({ status: "reviewed" })], lines: savedLines() });
+    const before = sections(liveOrders()).comprehensive;
+    const after = overlaySections(sections(liveOrders()), ov, false).comprehensive;
+    const live = after[0].row;
+    const kpis = { sellersCount: 1, totalSales: 31000, totalDueSeller: 23247, totalDueComp: 200, totalFine: 0, ordersCount: 2, lateSellersCount: 0, dueSellerPct: 0, dueCompPct: 0, totalHomixMargin: 0, totalVendorOwes: 200, totalNet: 23047 };
+    const out = overlayKpis(kpis, before, after);
+    // dialog net = Σ(vendorDue − companyDue − fines) over the saved lines
+    const dialogNet = savedLines().reduce((total, l) => total + l.vendorDue - l.companyDue - l.fines, 0);
+    expect(rowNet(live)).toBe(dialogNet);
+    expect(out.totalNet - kpis.totalNet).toBeCloseTo(dialogNet - rowNet(before[0].row), 2);
+    expect(out.totalDueSeller).toBe(800);
   });
 });

@@ -68,6 +68,14 @@ function orderFromLine(line: CycleOverlayLine): SettlementOrder {
   };
 }
 
+/** مسودة فقط تتبع التقرير الحي؛ أي حالة أخرى = قيم محفوظة */
+export const isSavedInvoice = (status: string | null | undefined): boolean => status != null && status !== "draft";
+
+const savedAmounts = (line: CycleOverlayLine) => ({
+  collectionTotal: line.collectionTotal, companyDue: line.companyDue, fines: line.fines, vendorDue: line.vendorDue,
+  vendorShippingCost: line.vendorShippingCost, warehouseCost: line.warehouseCost,
+});
+
 /** مجاميع الصانع من الطلبات المحسوبة فقط (نفس جمع الـ BE لكل قسم) */
 export function recomputeRow(row: VendorRow, orders: SettlementOrder[]): VendorRow {
   const counted = orders.filter(isCounted);
@@ -94,6 +102,9 @@ function overlaySeller(tab: SettlementTabKey, seller: SettlementSeller, overview
   const invoice = overview.invoices.find((item) => item.vendorId === seller.row.vendorId) ?? null;
   if (!invoice) return { ...seller, invoice: null };
 
+  // فاتورة مراجَعة/مجمّدة/محوّلة/مدمجة: القيم المحفوظة في الفاتورة هي المرجع الوحيد (لا نعيد حسابها من التقرير الحي)
+  // أما المسودة فتتبع التقرير الحي مع تعديلاتها
+  const saved = isSavedInvoice(invoice.status);
   const lines = overview.lines.filter((line) => line.invoiceId === invoice.id);
   const byOrder = new Map<number, CycleOverlayLine>(lines.map((line) => [line.orderId, line]));
   const included = new Set<number>(overview.includedOrderIds[String(invoice.id)] ?? []);
@@ -118,7 +129,7 @@ function overlaySeller(tab: SettlementTabKey, seller: SettlementSeller, overview
       changed = true;
       // البائع يرى ما في الفاتورة فقط — لا يرى الطلبات المجمّدة/المؤجلة/غير المضمّنة
       if (isVendor) continue;
-      orders.push({ ...order, invoiceLine: info });
+      orders.push({ ...order, ...(saved && line ? savedAmounts(line) : {}), invoiceLine: info });
       continue;
     }
     if (line) {
@@ -126,12 +137,12 @@ function overlaySeller(tab: SettlementTabKey, seller: SettlementSeller, overview
       // القيم الفعّالة (تعديل ← حساب الفاتورة) كما يعرضها الأرشيف
       orders.push({
         ...order,
-        // cost / collection only follow the invoice when they were overridden there (the live row keeps the report's own basis otherwise)
-        collectionTotal: line.collectionOverride != null ? line.collectionTotal : order.collectionTotal,
+        // مسودة: التكلفة/التحصيل تتبع الفاتورة فقط عند تعديلها هناك؛ محفوظة: دائماً قيمة الفاتورة
+        collectionTotal: saved || line.collectionOverride != null ? line.collectionTotal : order.collectionTotal,
         companyDue: line.companyDue, fines: line.fines, invoiceLine: info, vendorDue: line.vendorDue,
-        // vendor shipping likewise: only an override replaces the report's own value
-        vendorShippingCost: line.vendorShippingCostOverride != null ? line.vendorShippingCost : order.vendorShippingCost,
-        warehouseCost: line.warehouseCostOverride != null ? line.warehouseCost : order.warehouseCost,
+        // شحن البائع والتكلفة بالمثل
+        vendorShippingCost: saved || line.vendorShippingCostOverride != null ? line.vendorShippingCost : order.vendorShippingCost,
+        warehouseCost: saved || line.warehouseCostOverride != null ? line.warehouseCost : order.warehouseCost,
       });
     } else {
       orders.push({ ...order, invoiceLine: info });

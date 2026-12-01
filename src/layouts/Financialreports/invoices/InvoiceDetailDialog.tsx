@@ -25,6 +25,7 @@ import InvoiceDocument from "./InvoiceDocument";
 import OrderCandidateRows from "./OrderCandidateRows";
 import ReceiptsPanel from "./ReceiptsPanel";
 import { mergeFailureMessage, sourceLabelOf } from "./consolidation";
+import { removedLinesNote, splitRemovedLines } from "./visibleLines";
 import {
   ACTION_LABELS, ConsolidatedBadge, EmptyState, FORMULA_NOTE, ModalShell, describeEventDetail, StatusPill, btnDangerSx, btnGhostSx, btnPrimarySx, cardBoxSx, fmtDateTime, inputSx, tdSx, thSx,
 } from "./shared";
@@ -52,7 +53,6 @@ const LINE_ACTIONS_BY_STATE: Record<string, Array<{ action: LineAction; label: s
 const STATE_TAGS: Record<string, { label: string; color: string }> = {
   frozen: { label: "مجمّد — مش محسوب", color: HX.blue },
   deferred: { label: "متحوّل للفاتورة الجاية", color: HX.amber },
-  removed: { label: "محذوف", color: HX.red },
 };
 
 interface Props {
@@ -195,7 +195,8 @@ export default function InvoiceDetailDialog({ invoiceId, isVendor, canSettle, on
   };
 
   const liveAdjustments = (data?.adjustments ?? []).filter((a) => !a.removedAt);
-  const lines = data?.lines ?? [];
+  // removed lines are not listed (the activity log keeps the event); a muted note under the table says how many
+  const { visible: lines, removedCount } = splitRemovedLines<InvoiceLine>(data?.lines ?? []);
   const companyDueTotal = sumCompanyDue(lines);
 
   return (
@@ -348,6 +349,8 @@ export default function InvoiceDetailDialog({ invoiceId, isVendor, canSettle, on
               </Box>
             </Box>
           </Box>
+
+          {removedCount > 0 && <Box data-testid="removed-lines-note" sx={{ fontSize: "11.5px", color: HX.tx3 }}>{removedLinesNote(removedCount)}</Box>}
 
           <Box sx={{ fontSize: "11.5px", color: HX.tx2 }}>{FORMULA_NOTE}</Box>
 
