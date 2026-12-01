@@ -15,6 +15,10 @@ describe("fixesFor", () => {
     expect(kinds({ type: "dup_in_invoice" }, { invoiceStatus: "draft", lineId: 5 })).toEqual(["open", "remove"]);
     expect(kinds({ type: "order_changed" }, { invoiceStatus: "draft", lineId: 5 })).toEqual(["open", "remove", "refresh"]);
   });
+  it("a vendor change on a draft offers open + remove only (refreshing the draft cannot fix it)", () => {
+    expect(kinds({ type: "vendor_changed" }, { invoiceStatus: "draft", lineId: 5 })).toEqual(["open", "remove"]);
+    expect(kinds({ type: "vendor_changed" }, { invoiceStatus: "reviewed", lineId: 5 })).toEqual(["open", "locked"]);
+  });
   it("net drift is an invoice-level issue: refresh only", () => {
     expect(kinds({ type: "net_drift" }, { invoiceStatus: "draft", lineId: null })).toEqual(["open", "refresh"]);
   });

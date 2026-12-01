@@ -10,7 +10,7 @@ import { financialKeys } from "./keys";
 export type IssueSeverity = "error" | "warning";
 export type IssueType =
   | "cross_vendor" | "dup_in_invoice" | "dup_cross_cycle" | "dup_same_cycle"
-  | "missing_operation" | "both_dues" | "order_changed" | "net_drift";
+  | "missing_operation" | "both_dues" | "order_changed" | "net_drift" | "vendor_changed";
 
 export interface IssueOccurrence {
   invoiceId: number;
