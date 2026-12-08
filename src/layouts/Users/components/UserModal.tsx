@@ -30,6 +30,22 @@ const controlSx = {
   "&::placeholder": { color: HX.tx3 },
 } as const;
 
+/* رسائل السيرفر بالعربي: بدل «حدث خطأ» العامة اللي كانت بتخفي سبب فشل إنشاء المستخدم */
+const SERVER_MESSAGES: Record<string, string> = {
+  "User already exists": "البريد الإلكتروني مستخدم بالفعل (قد يكون لمستخدم محذوف سابقًا)",
+  "Email and password are required": "البريد الإلكتروني وكلمة المرور مطلوبان",
+  "First name is required": "الاسم مطلوب",
+  "Invalid user type": "الدور غير صالح",
+};
+
+function userSaveErrorMessage(error: any): string {
+  const status = error?.response?.status;
+  const message = error?.response?.data?.message;
+  if (status === 403) return "ليس لديك صلاحية إدارة المستخدمين";
+  if (typeof message === "string" && message) return SERVER_MESSAGES[message] || message;
+  return "تعذر حفظ المستخدم، حاول مرة أخرى";
+}
+
 const labelSx = { fontSize: "11.5px", fontWeight: 600, color: HX.tx2, fontFamily: FONT } as const;
 
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
@@ -158,13 +174,14 @@ export default function UserModal({ open, editUser, onClose }: UserModalProps) {
       NotificationMeassage("success", isEdit ? "تم تعديل المستخدم بنجاح" : "تم اضافة مستخدم بنجاح");
       onClose();
     },
-    onError: () => NotificationMeassage("error", "حدث خطأ"),
+    onError: (error: any) => NotificationMeassage("error", userSaveErrorMessage(error)),
   });
 
   const handleSave = () => {
     if (!firstName.trim()) { NotificationMeassage("error", "الاسم مطلوب"); return; }
     if (!email.trim()) { NotificationMeassage("error", "البريد الإلكتروني مطلوب"); return; }
     if (!userType) { NotificationMeassage("error", "الدور مطلوب"); return; }
+    if (!isEdit && !password.trim()) { NotificationMeassage("error", "كلمة المرور مطلوبة"); return; }
     const salaryTrimmed = salary.trim();
     saveMutation.mutate({
       firstName: firstName.trim(),
