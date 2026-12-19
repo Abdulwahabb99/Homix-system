@@ -10,6 +10,9 @@ import { MaterialUIControllerProvider } from "context";
 import { Provider } from "react-redux";
 import { queryClient } from "query/queryClient";
 import store from "store";
+import { initPwa } from "pwa";
+
+initPwa();
 
 const container = document.getElementById("app");
 const root = createRoot(container);

@@ -14,6 +14,7 @@ import NotFound from "layouts/authentication/components/NotFound/NotFound";
 import AddEditFactory from "layouts/Factories/AddEditFactory";
 import ProtectedRoutes from "components/ProtectedRoutes/ProtectedRoutes";
 import Spinner from "components/Spinner/Spinner";
+import PwaPrompts from "components/PwaPrompts/PwaPrompts";
 import { vendorsRoutes } from "routes";
 import { useDispatch } from "react-redux";
 import { setUser } from "store/slices/authSlice";
@@ -249,6 +250,7 @@ export default function App() {
     <CacheProvider value={rtlCache}>
       <ThemeProvider theme={darkMode ? themeDarkRTL : themeRTL}>
         <CssBaseline />
+        <PwaPrompts />
         {layout === "dashboard" && user && <GlobalHomixSidenav navRole={homixNavRole} />}
         <Suspense fallback={<Spinner />}>
           <Routes>
